@@ -315,6 +315,7 @@ transfer(user, beneficiaryAccount, amount);
 
 } 
 
+// Partie de Recharge fonctionnalite Ajoutee :
 
 // DOM  : Rechargement
 
