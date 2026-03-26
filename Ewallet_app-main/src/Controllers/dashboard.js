@@ -7,6 +7,7 @@ const solde = document.getElementById("availableBalance");
 const incomeElement = document.getElementById("monthlyIncome");
 const expensesElement = document.getElementById("monthlyExpenses");
 const activecards = document.getElementById("activeCards");
+
 const transactionsList = document.getElementById("recentTransactionsList");
 const transferBtn = document.getElementById("quickTransfer");
 const transferSection = document.getElementById("transferPopup");
@@ -68,6 +69,7 @@ user.wallet.transactions.forEach(transaction => {
     <div>${transaction.date}</div>
     <div>${transaction.amount} MAD</div>
     <div>${transaction.type}</div>
+    <div>${transaction.state}</div>
   `;
   transactionsList.appendChild(transactionItem);
 });
@@ -281,6 +283,7 @@ function addtransactions(expediteur, destinataire, amount) {
 }
 
 // **************************************transfer***************************************************//
+// Je peux ajouter une variable globale pour au lieu de transferer destinatiaire chaque fois , la variable est toujopurs accessible 
 
 function transfer(expediteur, numcompte, amount) {
     checkUser(numcompte).then(function(destinataire) {
@@ -312,22 +315,125 @@ transfer(user, beneficiaryAccount, amount);
 
 } 
 
-/*
-    function func1(number,callback){
-        console.log("start function");
-       if(number%2===0){
-        console.log("start callback");
-        callback(number);
-        console.log("end callback");
-       }else{
+
+// DOM  : Rechargement
+
+const OpenRecharge = document.getElementById("quickTopup");
+const popupRecharge  = document.getElementById("topupPopup");
+const CloseRecharger= document.getElementById("closeTopupBtn");
+const annulerRecharge= document.getElementById("cancelTopupBtn");
+const selectionCarte= document.getElementById("topupCard");
+const formulaireRecharge = document.getElementById("topupForm");
+const ErrRech   = document.getElementById("topupError");
+
+OpenRecharge.addEventListener("click", ouvrirPopup);
+CloseRecharger.addEventListener("click", fermerPopup);
+annulerRecharge.addEventListener("click", fermerPopup);
+formulaireRecharge.addEventListener("submit", HandleRecharger);
+
+function ouvrirPopup() {
+    popupRecharge.classList.add("active");
+    document.body.classList.add("popup-open");
+    afficherCartes(); 
+}
+
+function fermerPopup() {
+    popupRecharge.classList.remove("active");
+    document.body.classList.remove("popup-open");
+    formulaireRecharge.reset(); 
+    ErrRech.style.display = "none"; 
+}
+
+function afficherCartes() {
+    selectionCarte.innerHTML = '<option value="" disabled selected>Choisir une carte</option>';
+    user.wallet.cards.forEach((carte) => {
+        const option = document.createElement("option");
+        option.value = carte.numcards;
+        option.textContent = `${carte.type.toUpperCase()} **** ${carte.numcards.slice(-4)} (Solde: ${carte.balance} MAD)`;
+        selectionCarte.appendChild(option);
+    });
+}
+
+function VerifierCarte(numCarte) {
+    return new Promise((resolve, reject) => {
+        const carte = user.wallet.cards.find(c => c.numcards === numCarte);
+        if (!carte) {
+            reject("Choisir Une carte !!!");
+        } else if (new Date(carte.expiry) < new Date()) {
+            reject("Card Expired.");
+        } else {
+            resolve(carte);
+        }
+    });
+}
+
+function VerifierDonnes(carte, montant) {
+    return new Promise((resolve, reject) => {
+        if (!montant || montant < 10) {
+            reject("  montant minimum de recharge : 10 MAD.");
+        } else if (montant > 5000) {
+            reject(" montant maximum de recharge : 5000 MAD.");
+        } else if (carte.balance < montant) {
+            reject("Solde insuffi dans la carte !!");
+        } else {
+            resolve();
+        }
+    });
+}
+
+function updateSoldeRecharge(carte, montant) {
+    return new Promise((resolve) => {
+        user.wallet.balance += montant;
+        carte.balance -= montant;
+        resolve();
+    });
+}
+
+function addTransactionRecharge(carte, montant, state) {
+    return  new Promise((resolve) => {
+        const nouvelleTransaction = {
+            id: Date.now(),
+            type: "Recharge",
+            amount: montant,
+            date: new Date().toLocaleDateString("fr-FR"),
+            from: carte ? carte.numcards : "Inconnu",
+            to: "Mon Wallet",
+            state: state 
+        };
         
-       }
-       console.log("end function");
-    }
+        user.wallet.transactions.unshift(nouvelleTransaction);
+        sessionStorage.setItem("currentUser", JSON.stringify(user));
+        resolve();
+    });
+}
 
-    function produit(number){
-        console.log("the result is : ", (number*number));
-    }
+function recharge(numCarte, montant) {
+    let carteValide; 
 
-    func1(4,produit);
-    */
+    VerifierCarte(numCarte).then(function(carte) {
+        carteValide = carte;
+        return VerifierDonnes(carteValide, montant);
+
+    }).then(function() {
+        return updateSoldeRecharge(carteValide, montant);
+
+    }).then(function() {
+        return addTransactionRecharge(carteValide, montant, "success");
+
+    }).then(function() {
+        alert("Compte recharge avec succees !");
+        renderDashboard();
+
+    }).catch(function(erreurExacte) {
+        ErrRech.textContent = erreurExacte;
+        ErrRech.style.display = "block";
+    });
+}
+
+function HandleRecharger(e) {
+    e.preventDefault();
+    const montant = Number(document.getElementById("topupAmount").value);
+    const numCarte = selectionCarte.value;
+
+    recharge(numCarte, montant);
+}
