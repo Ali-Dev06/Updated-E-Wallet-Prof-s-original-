@@ -278,30 +278,20 @@ function addtransactions(expediteur, destinataire, amount) {
             expediteur.wallet.transactions.push(debit);
             destinataire.wallet.transactions.push(credit);
             resolve();
-        }, 3000);
+        }, 1500);
     });
 }
 
 // **************************************transfer***************************************************//
 // Je peux ajouter une variable globale pour au lieu de transferer destinatiaire chaque fois , la variable est toujopurs accessible 
 
-function transfer(expediteur, numcompte, amount) {
-    checkUser(numcompte).then(function(destinataire) {
-
-        return checkSolde(expediteur, amount).then(function() {
-
-            return updateSolde(expediteur, destinataire, amount).then(function() {
-
-                return addtransactions(expediteur, destinataire, amount).then(function() {
-                    console.log("Transfert effectué avec succès !");
-                });
-            });
-        });
-    }).catch(function(err) {
-        console.log(err);
-    });
+async function transfer(expediteur, numcompte, amount) {
+    const destinataire = await checkUser(numcompte);
+    await checkSolde(expediteur, amount);
+    await updateSolde(expediteur, destinataire, amount);
+    await addtransactions(expediteur, destinataire, amount);
+    alert("Transfert effectué avec succès !");
 }
-
 
 function handleTransfer(e) {
  e.preventDefault();
@@ -408,29 +398,17 @@ function addTransactionRecharge(carte, montant, state) {
     });
 }
 
-function recharge(numCarte, montant) {
+async function recharge(numCarte, montant) {
     let carteValide; 
+    const carte = await VerifierCarte(numCarte);
+    carteValide = carte;
+    await VerifierDonnes(carteValide, montant);
+    await updateSoldeRecharge(carteValide, montant);
+    await addTransactionRecharge(carteValide, montant, "success");
+    alert("Compte recharge avec succees !");
+    renderDashboard();
 
-    VerifierCarte(numCarte).then(function(carte) {
-        carteValide = carte;
-        return VerifierDonnes(carteValide, montant);
-
-    }).then(function() {
-        return updateSoldeRecharge(carteValide, montant);
-
-    }).then(function() {
-        return addTransactionRecharge(carteValide, montant, "success");
-
-    }).then(function() {
-        alert("Compte recharge avec succees !");
-        renderDashboard();
-
-    }).catch(function(erreurExacte) {
-        ErrRech.textContent = erreurExacte;
-        ErrRech.style.display = "block";
-    });
 }
-
 function HandleRecharger(e) {
     e.preventDefault();
     const montant = Number(document.getElementById("topupAmount").value);
